@@ -16,7 +16,7 @@ import {
 import type { Order, ScheduleTask } from "../types";
 import { OrderCard } from "./OrderCard";
 import { useGameStore } from "../hooks/useGameStore";
-import { isOrder } from "../utils/scheduler";
+import { calculateFullSchedule, isOrder } from "../utils/scheduler";
 
 interface OrderListProps {
   disabled?: boolean;
@@ -27,10 +27,16 @@ export function OrderList({
   disabled = false,
   highlightOptimal = false,
 }: OrderListProps) {
-  const { currentTasks, optimalOrder, actions } = useGameStore();
+  const { currentTasks, optimalOrder, inventory, actions } = useGameStore();
   const displayTasks: ScheduleTask[] = highlightOptimal
     ? optimalOrder
     : currentTasks;
+
+  const schedule = calculateFullSchedule(displayTasks, inventory);
+  const waitTimeMap: Record<string, number> = {};
+  for (const r of schedule.results) {
+    waitTimeMap[r.orderId] = r.waitTime;
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -81,6 +87,7 @@ export function OrderList({
                   (isOrder(task) && optimalIds[index] === task.id)
                 }
                 onRemoveRestock={actions.removeRestockTask}
+                waitTime={isOrder(task) ? waitTimeMap[task.id] : undefined}
               />
             </div>
           ))}

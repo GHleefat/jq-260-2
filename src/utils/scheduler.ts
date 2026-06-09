@@ -6,17 +6,17 @@ import type {
   RestockTask,
   ScheduleResult,
   ScheduleTask,
-} from '../types';
+} from "../types";
 
 export const PATIENCE_PENALTY = 50;
 export const OUT_OF_STOCK_PENALTY = 40;
 
 export function isOrder(task: ScheduleTask): task is Order {
-  return (task as RestockTask).kind !== 'restock';
+  return (task as RestockTask).kind !== "restock";
 }
 
 export function isRestockTask(task: ScheduleTask): task is RestockTask {
-  return (task as RestockTask).kind === 'restock';
+  return (task as RestockTask).kind === "restock";
 }
 
 export function calculateFullSchedule(
@@ -59,7 +59,7 @@ export function calculateFullSchedule(
     const waitTime = endTime;
 
     let isFailed = false;
-    let failReason: ScheduleResult['failReason'];
+    let failReason: ScheduleResult["failReason"];
     const consumedStock: Record<string, number> = {};
 
     const toppingNames = order.toppings.map((t) => t.name);
@@ -78,12 +78,12 @@ export function calculateFullSchedule(
 
     if (!hasStock) {
       isFailed = true;
-      failReason = 'out_of_stock';
+      failReason = "out_of_stock";
       failedOrders++;
       totalPenalty += OUT_OF_STOCK_PENALTY;
     } else if (waitTime > order.patience) {
       isFailed = true;
-      failReason = 'patience';
+      failReason = "patience";
       failedOrders++;
       totalPenalty += PATIENCE_PENALTY;
     } else {
@@ -145,7 +145,12 @@ export function calculateAverageWaitTime(tasks: ScheduleTask[]): number {
 }
 
 export function getOptimalOrder(orders: Order[]): Order[] {
-  return [...orders].sort((a, b) => a.totalTime - b.totalTime);
+  return [...orders].sort((a, b) => {
+    if (a.totalTime !== b.totalTime) {
+      return a.totalTime - b.totalTime;
+    }
+    return a.patience - b.patience;
+  });
 }
 
 export function getTotalTime(tasks: ScheduleTask[]): number {

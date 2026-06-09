@@ -1,9 +1,9 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, X } from 'lucide-react';
-import type { Order, RestockTask, ScheduleTask } from '../types';
-import { cn } from '../lib/utils';
-import { isOrder } from '../utils/scheduler';
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, X } from "lucide-react";
+import type { Order, RestockTask, ScheduleTask } from "../types";
+import { cn } from "../lib/utils";
+import { isOrder } from "../utils/scheduler";
 
 interface OrderCardProps {
   task: ScheduleTask;
@@ -11,33 +11,49 @@ interface OrderCardProps {
   disabled?: boolean;
   isOptimal?: boolean;
   onRemoveRestock?: (taskId: string) => void;
+  waitTime?: number;
 }
 
 const orderColors = [
-  'from-pancake-100 to-pancake-200 border-pancake-300',
-  'from-orange-100 to-orange-200 border-orange-300',
-  'from-amber-100 to-amber-200 border-amber-300',
-  'from-yellow-100 to-yellow-200 border-yellow-300',
-  'from-lime-100 to-lime-200 border-lime-300',
+  "from-pancake-100 to-pancake-200 border-pancake-300",
+  "from-orange-100 to-orange-200 border-orange-300",
+  "from-amber-100 to-amber-200 border-amber-300",
+  "from-yellow-100 to-yellow-200 border-yellow-300",
+  "from-lime-100 to-lime-200 border-lime-300",
 ];
 
-function getPatienceColor(patience: number, totalTime: number): string {
-  const buffer = patience - totalTime;
-  if (buffer <= 30) return 'bg-red-500';
-  if (buffer <= 60) return 'bg-orange-500';
-  if (buffer <= 90) return 'bg-pancake-500';
-  return 'bg-fresh-500';
+function getPatienceColor(patience: number, waitTime: number): string {
+  if (waitTime > patience) return "bg-red-600";
+  const buffer = patience - waitTime;
+  if (buffer <= 30) return "bg-red-500";
+  if (buffer <= 60) return "bg-orange-500";
+  if (buffer <= 90) return "bg-pancake-500";
+  return "bg-fresh-500";
 }
 
-function getPatienceEmoji(patience: number, totalTime: number): string {
-  const buffer = patience - totalTime;
-  if (buffer <= 30) return '😡';
-  if (buffer <= 60) return '😠';
-  if (buffer <= 90) return '😐';
-  return '😊';
+function getPatienceEmoji(patience: number, waitTime: number): string {
+  if (waitTime > patience) return "😡💢";
+  const buffer = patience - waitTime;
+  if (buffer <= 30) return "😡";
+  if (buffer <= 60) return "😠";
+  if (buffer <= 90) return "😐";
+  return "😊";
 }
 
-export function OrderCard({ task, index, disabled = false, isOptimal = false, onRemoveRestock }: OrderCardProps) {
+function getPatienceTitle(patience: number, waitTime: number): string {
+  if (waitTime > patience)
+    return `预计等待 ${waitTime}秒 > 耐心 ${patience}秒，会生气离开！`;
+  return `实际等待 ${waitTime}秒 / 最多愿意等 ${patience}秒`;
+}
+
+export function OrderCard({
+  task,
+  index,
+  disabled = false,
+  isOptimal = false,
+  onRemoveRestock,
+  waitTime,
+}: OrderCardProps) {
   const {
     attributes,
     listeners,
@@ -60,18 +76,19 @@ export function OrderCard({ task, index, disabled = false, isOptimal = false, on
         ref={setNodeRef}
         style={style}
         className={cn(
-          'relative bg-gradient-to-br from-blue-100 to-blue-200 border-blue-300 rounded-2xl p-4 border-2 shadow-md',
-          'transition-all duration-200',
-          isDragging && 'shadow-2xl scale-105 rotate-2',
-          !disabled && 'hover:shadow-lg hover:-translate-y-1 cursor-grab active:cursor-grabbing',
-          disabled && 'opacity-90',
+          "relative bg-gradient-to-br from-blue-100 to-blue-200 border-blue-300 rounded-2xl p-4 border-2 shadow-md",
+          "transition-all duration-200",
+          isDragging && "shadow-2xl scale-105 rotate-2",
+          !disabled &&
+            "hover:shadow-lg hover:-translate-y-1 cursor-grab active:cursor-grabbing",
+          disabled && "opacity-90",
         )}
       >
         <div className="flex items-start gap-3">
           <div
             className={cn(
-              'flex items-center justify-center w-10 h-10 rounded-full text-2xl shrink-0',
-              disabled ? 'bg-white/50' : 'bg-white shadow-inner',
+              "flex items-center justify-center w-10 h-10 rounded-full text-2xl shrink-0",
+              disabled ? "bg-white/50" : "bg-white shadow-inner",
             )}
           >
             📦
@@ -124,28 +141,34 @@ export function OrderCard({ task, index, disabled = false, isOptimal = false, on
 
   const order = task as Order;
   const colorClass = orderColors[index % orderColors.length];
-  const patienceColor = getPatienceColor(order.patience, order.totalTime);
-  const patienceEmoji = getPatienceEmoji(order.patience, order.totalTime);
+  const effectiveWaitTime = waitTime ?? order.totalTime;
+  const patienceColor = getPatienceColor(order.patience, effectiveWaitTime);
+  const patienceEmoji = getPatienceEmoji(order.patience, effectiveWaitTime);
+  const patienceTitle =
+    waitTime !== undefined
+      ? getPatienceTitle(order.patience, effectiveWaitTime)
+      : `最多愿意等 ${order.patience} 秒，超出会生气离开`;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
       className={cn(
-        'relative bg-gradient-to-br rounded-2xl p-4 border-2 shadow-md',
-        'transition-all duration-200',
+        "relative bg-gradient-to-br rounded-2xl p-4 border-2 shadow-md",
+        "transition-all duration-200",
         colorClass,
-        isDragging && 'shadow-2xl scale-105 rotate-2',
-        !disabled && 'hover:shadow-lg hover:-translate-y-1 cursor-grab active:cursor-grabbing',
-        disabled && 'opacity-90',
-        isOptimal && 'ring-2 ring-fresh-400 ring-offset-2'
+        isDragging && "shadow-2xl scale-105 rotate-2",
+        !disabled &&
+          "hover:shadow-lg hover:-translate-y-1 cursor-grab active:cursor-grabbing",
+        disabled && "opacity-90",
+        isOptimal && "ring-2 ring-fresh-400 ring-offset-2",
       )}
     >
       <div className="flex items-start gap-3">
         <div
           className={cn(
-            'flex items-center justify-center w-10 h-10 rounded-full text-2xl shrink-0',
-            disabled ? 'bg-white/50' : 'bg-white shadow-inner'
+            "flex items-center justify-center w-10 h-10 rounded-full text-2xl shrink-0",
+            disabled ? "bg-white/50" : "bg-white shadow-inner",
           )}
         >
           {order.customerEmoji}
@@ -156,17 +179,29 @@ export function OrderCard({ task, index, disabled = false, isOptimal = false, on
             <span className="font-display text-lg text-sauce-500">
               {order.customerName}
             </span>
-            <span className={cn(
-              'px-2 py-0.5 rounded-full text-xs font-bold text-white',
-              order.totalTime <= 40 ? 'bg-fresh-500' : order.totalTime <= 50 ? 'bg-pancake-500' : 'bg-orange-500'
-            )}>
+            <span
+              className={cn(
+                "px-2 py-0.5 rounded-full text-xs font-bold text-white",
+                order.totalTime <= 40
+                  ? "bg-fresh-500"
+                  : order.totalTime <= 50
+                    ? "bg-pancake-500"
+                    : "bg-orange-500",
+              )}
+            >
               ⏱️ {order.totalTime}秒
             </span>
             <span
-              className={cn('px-2 py-0.5 rounded-full text-xs font-bold text-white', patienceColor)}
-              title={`最多愿意等 ${order.patience} 秒，超出会生气离开`}
+              className={cn(
+                "px-2 py-0.5 rounded-full text-xs font-bold text-white",
+                patienceColor,
+              )}
+              title={patienceTitle}
             >
-              {patienceEmoji} 耐心 {order.patience}秒
+              {patienceEmoji}{" "}
+              {waitTime !== undefined
+                ? `${effectiveWaitTime}/${order.patience}秒`
+                : `耐心 ${order.patience}秒`}
             </span>
             {isOptimal && (
               <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-fresh-500 text-white animate-pulse">
@@ -176,9 +211,7 @@ export function OrderCard({ task, index, disabled = false, isOptimal = false, on
           </div>
 
           <div className="flex flex-wrap gap-1 mb-2">
-            <span className="text-sm text-sauce-500/80">
-              🥞 基础煎饼
-            </span>
+            <span className="text-sm text-sauce-500/80">🥞 基础煎饼</span>
             {order.toppings.map((t) => (
               <span
                 key={t.id}
@@ -192,7 +225,8 @@ export function OrderCard({ task, index, disabled = false, isOptimal = false, on
 
           {order.toppings.length > 0 && (
             <div className="text-xs text-sauce-500/60">
-              基础 {order.baseTime}秒 + 配料 {order.toppings.length * 10}秒 = {order.totalTime}秒
+              基础 {order.baseTime}秒 + 配料 {order.toppings.length * 10}秒 ={" "}
+              {order.totalTime}秒
             </div>
           )}
         </div>
